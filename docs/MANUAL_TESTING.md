@@ -71,6 +71,22 @@ Chrome version: ________ Date: ________
 - [ ] Close the Meet tab while monitoring → popup shows Inactive.
 - [ ] `chrome://extensions` → PauseMate → no offscreen.html under "Inspect views" after stopping.
 
-## J. Privacy spot-check
+## J. Shortcut, reminder, welcome
+- [ ] Fresh install opens the welcome guide; it shows the real shortcut (or says none is set).
+- [ ] Settings → Keyboard shortcut shows **Alt+Shift+P** (or "Not set" → Change shortcut works).
+- [ ] On the Meet tab, press the shortcut → Active. Press again → Inactive.
+- [ ] Press it on a YouTube tab → in-page message "This is a music tab…", monitoring does not start.
+- [ ] Turn the shortcut toggle off → pressing it does nothing.
+- [ ] Join a Meet call without monitoring → reminder appears once in the meeting page. Reload page → not shown again for that meeting. Toggle off → never shown.
+
+## K. More sites
+- [ ] Settings → More sites → switch on SoundCloud → browser asks for soundcloud.com only. Open SoundCloud, play → popup lists it as SoundCloud.
+- [ ] Speech pauses SoundCloud music. Repeat for any of Apple Music / Amazon Music / Deezer you use.
+- [ ] Switch on Discord / Slack / Webex / Jitsi, join a call → popup shows the platform and MIC ON/OFF (or UNKNOWN — note which).
+- [ ] Discord: outside a voice channel there are no reminders or mic warnings.
+- [ ] Switch a site off → permission removed; after reloading that tab PauseMate no longer runs there.
+- [ ] Popup on a not-yet-enabled site shows "Enable <site>".
+
+## L. Privacy spot-check
 - [ ] DevTools of offscreen.html (while monitoring) → Network tab shows **no requests** besides local `chrome-extension://` files.
 - [ ] Chrome never asks for microphone permission.

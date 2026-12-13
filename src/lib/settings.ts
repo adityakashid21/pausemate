@@ -10,11 +10,15 @@ export function normalizeSettings(raw: unknown): Settings {
     r.sensitivity === 'low' || r.sensitivity === 'balanced' || r.sensitivity === 'high'
       ? r.sensitivity
       : DEFAULT_SETTINGS.sensitivity;
+  const bool = (k: 'autoResumeEnabled' | 'micWarningEnabled' | 'shortcutEnabled' | 'meetingReminderEnabled') =>
+    typeof r[k] === 'boolean' ? (r[k] as boolean) : DEFAULT_SETTINGS[k];
   return {
-    autoResumeEnabled: typeof r.autoResumeEnabled === 'boolean' ? r.autoResumeEnabled : DEFAULT_SETTINGS.autoResumeEnabled,
+    autoResumeEnabled: bool('autoResumeEnabled'),
     autoResumeDelaySec: delay,
-    micWarningEnabled: typeof r.micWarningEnabled === 'boolean' ? r.micWarningEnabled : DEFAULT_SETTINGS.micWarningEnabled,
+    micWarningEnabled: bool('micWarningEnabled'),
     sensitivity,
+    shortcutEnabled: bool('shortcutEnabled'),
+    meetingReminderEnabled: bool('meetingReminderEnabled'),
   };
 }
 

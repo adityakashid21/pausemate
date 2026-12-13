@@ -3,7 +3,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 // Supported sites live in one place so the manifest stays minimal and explicit.
-import { MEETING_MATCHES, MUSIC_MATCHES } from './src/lib/sites';
+import { EXTRA_ORIGINS, MEETING_MATCHES, MUSIC_MATCHES } from './src/lib/sites';
+import { DEFAULT_SHORTCUT, TOGGLE_COMMAND } from './src/lib/commands';
 
 const require = createRequire(import.meta.url);
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -41,6 +42,14 @@ export default defineConfig({
     description: 'Your music. Your meetings. Automatically balanced.',
     permissions: ['tabCapture', 'activeTab', 'offscreen', 'scripting', 'storage'],
     host_permissions: [...MEETING_MATCHES, ...MUSIC_MATCHES],
+    // Extra sites are NOT granted at install; the user enables each one in Settings.
+    optional_host_permissions: EXTRA_ORIGINS,
+    commands: {
+      [TOGGLE_COMMAND]: {
+        suggested_key: { default: DEFAULT_SHORTCUT, mac: DEFAULT_SHORTCUT },
+        description: 'Start or stop PauseMate monitoring on the current tab',
+      },
+    },
     action: {
       default_title: 'PauseMate',
     },

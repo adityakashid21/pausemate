@@ -105,6 +105,26 @@ try {
   browser = await launch([`--allowlisted-extension-id=${extId}`]);
   check('extension loads in Chrome', (await browser.installExtension(EXT)).id === extId, `id ${extId}`);
 
+  const welcome = await waitFor(async () => (await browser.pages()).find((p) => p.url().endsWith('/welcome.html')), {
+    label: 'welcome page',
+    timeout: 5000,
+  }).catch(() => null);
+  check('welcome guide opens on first install', !!welcome);
+  if (welcome) {
+    const heading = await welcome.waitForSelector('h1', { timeout: 5000 }).then((h) => h.evaluate((n) => n.textContent));
+    // What the browser actually assigned (may be '' if the key is taken).
+    const commands = await welcome.evaluate(() => chrome.commands.getAll());
+    const assigned = commands.find((c) => c.name === 'toggle-monitoring')?.shortcut ?? '';
+    console.log('commands:', JSON.stringify(commands));
+    const key = await welcome.$eval('kbd', (n) => n.textContent).catch(() => '');
+    const text = await welcome.$eval('.steps', (n) => n.textContent ?? '');
+    check(
+      '   welcome page shows the real shortcut state (never a fake one)',
+      assigned ? key === assigned : key === '' && /didn't assign one/.test(text),
+      `${heading} · assigned "${assigned}", shown "${key}"`,
+    );
+    await welcome.close();
+  }
   const [blank] = await browser.pages();
   const control = await browser.newPage();
   await control.goto(`chrome-extension://${extId}/options.html`);
@@ -268,6 +288,7 @@ try {
     for (const [name, url, width] of [
       ['popup', `chrome-extension://${extId}/popup.html`, 348],
       ['settings', `chrome-extension://${extId}/options.html`, 760],
+      ['welcome', `chrome-extension://${extId}/welcome.html`, 900],
     ]) {
       const p = await browser.newPage();
       await p.setViewport({ width, height: 700 });

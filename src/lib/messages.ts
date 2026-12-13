@@ -65,6 +65,14 @@ export type MeetingToBackground = {
   hasControl?: boolean;
 };
 
+// ─── background → meeting content script ───────────────────────────────────
+export type BackgroundToMeeting = {
+  target: 'meeting';
+  type: 'SHOW_REMINDER';
+  /** The current keyboard shortcut, e.g. "Alt+Shift+P", or '' if none. */
+  shortcut: string;
+};
+
 // ─── music content script → background ─────────────────────────────────────
 export type MusicToBackground =
   | {

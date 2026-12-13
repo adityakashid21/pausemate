@@ -4,13 +4,16 @@ import { MIC_ON_WARNING, MIC_UNKNOWN_WARNING } from '@/lib/music/guard';
 import { detectMeetingPlatform, detectMusicSite, isCapturableUrl, musicSiteDisplayName, platformDisplayName } from '@/lib/platforms';
 import { AUTO_RESUME_DELAYS, DEFAULT_SETTINGS, type ControllerState, type MusicTabState } from '@/lib/types';
 import { Dot, GearIcon, Logo, Row, Segmented, Switch, type Tone } from '@/ui/components';
-import { send, useActiveTab, useControllerState, useSettings, useTabTitle } from '@/ui/hooks';
+import { extraSiteForUrl } from '@/lib/sites';
+import { send, useActiveTab, useControllerState, useExtraSites, useSettings, useShortcut, useTabTitle } from '@/ui/hooks';
 
 export function App() {
   const state = useControllerState();
   const [settingsRaw, updateSettings] = useSettings();
   const settings = settingsRaw ?? DEFAULT_SETTINGS;
   const activeTab = useActiveTab();
+  const shortcut = useShortcut();
+  const extraSites = useExtraSites();
   const meetingTitle = useTabTitle(state.meetingTabId);
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -25,6 +28,10 @@ export function App() {
   const activePlatform = detectMeetingPlatform(activeUrl);
   const activeIsMusic = detectMusicSite(activeUrl) !== 'generic';
   const canCapture = !!activeTab?.id && isCapturableUrl(activeUrl) && !activeIsMusic;
+  // An optional site (e.g. SoundCloud, Discord) the user hasn't switched on yet.
+  const activeExtra = extraSiteForUrl(activeUrl);
+  const extraNeedsEnable = !!activeExtra && extraSites.enabled[activeExtra.id] === false;
+  const shortcutKey = settings.shortcutEnabled ? shortcut || '' : '';
 
   async function start() {
     if (!activeTab?.id) return;
@@ -116,7 +123,15 @@ export function App() {
             </button>
           )}
         </div>
-        {!monitoring && <p className="hint">{startHint(activeUrl, activePlatform, activeIsMusic, canCapture)}</p>}
+        {!monitoring && <p className="hint">{startHint(activeUrl, activePlatform, activeIsMusic, canCapture, shortcutKey)}</p>}
+        {extraNeedsEnable && activeExtra && (
+          <p className="hint">
+            PauseMate isn't switched on for {activeExtra.name} yet.{' '}
+            <button className="btn link" onClick={() => void extraSites.toggle(activeExtra, true)}>
+              Enable {activeExtra.name}
+            </button>
+          </p>
+        )}
       </section>
 
       {/* ── Audio ──────────────────────────────────────────── */}
@@ -277,12 +292,19 @@ function monitoringLabel(s: ControllerState) {
   }
 }
 
-function startHint(url: string, platform: ReturnType<typeof detectMeetingPlatform>, isMusic: boolean, canCapture: boolean) {
-  if (isMusic) return 'Switch to your meeting tab, open PauseMate there, then press Start Monitoring.';
-  if (!canCapture) return 'Open your meeting (Google Meet, Zoom or Teams in Chrome), then press Start Monitoring there.';
+function startHint(
+  url: string,
+  platform: ReturnType<typeof detectMeetingPlatform>,
+  isMusic: boolean,
+  canCapture: boolean,
+  shortcut: string,
+) {
+  const orKey = shortcut ? ` (or press ${shortcut} there)` : '';
+  if (isMusic) return `Switch to your meeting tab, open PauseMate there, then press Start Monitoring${orKey}.`;
+  if (!canCapture) return `Open your meeting (Google Meet, Zoom or Teams in the browser), then press Start Monitoring there${orKey}.`;
   if (platform === 'unknown')
     return `Unrecognised meeting site (${hostOf(url)}). Speech detection works; microphone status will show UNKNOWN.`;
-  return `Ready to listen to this ${platformDisplayName(platform)} tab. Audio is analysed locally and never recorded.`;
+  return `Ready to listen to this ${platformDisplayName(platform)} tab${shortcut ? ` — tip: ${shortcut} starts it without opening this popup` : ''}. Audio is analysed locally and never recorded.`;
 }
 
 function hostOf(url: string) {

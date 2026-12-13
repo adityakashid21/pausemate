@@ -3,8 +3,26 @@
  * (service worker ↔ offscreen ↔ content scripts ↔ popup) is described here.
  */
 
-export type MeetingPlatformId = 'google-meet' | 'zoom' | 'teams' | 'unknown';
-export type MusicSiteId = 'youtube' | 'youtube-music' | 'spotify' | 'generic';
+export type MeetingPlatformId =
+  | 'google-meet'
+  | 'zoom'
+  | 'teams'
+  // optional sites (user enables them in Settings → More sites)
+  | 'webex'
+  | 'jitsi'
+  | 'discord'
+  | 'slack'
+  | 'unknown';
+export type MusicSiteId =
+  | 'youtube'
+  | 'youtube-music'
+  | 'spotify'
+  // optional sites
+  | 'soundcloud'
+  | 'apple-music'
+  | 'amazon-music'
+  | 'deezer'
+  | 'generic';
 
 /** Microphone state as reported by a meeting adapter. Never guessed. */
 export type MicState = 'on' | 'off' | 'unknown';
@@ -20,6 +38,10 @@ export interface Settings {
   micWarningEnabled: boolean;
   /** Speech detection sensitivity (maps to Silero thresholds). */
   sensitivity: Sensitivity;
+  /** Keyboard shortcut (default Alt+Shift+P) starts/stops monitoring on the current tab. */
+  shortcutEnabled: boolean;
+  /** Show a small reminder in the meeting page when you join a call without monitoring. */
+  meetingReminderEnabled: boolean;
 }
 
 export const AUTO_RESUME_DELAYS = [1, 2, 3, 5, 10] as const;
@@ -30,6 +52,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoResumeDelaySec: 2,
   micWarningEnabled: true,
   sensitivity: 'balanced',
+  shortcutEnabled: true,
+  meetingReminderEnabled: true,
 };
 
 export type MonitoringStatus = 'stopped' | 'starting' | 'active' | 'error';

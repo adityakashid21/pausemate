@@ -34,11 +34,13 @@ After changing code, run `npm run build` again and press the **reload** ↻ butt
 
 1. Open your meeting (e.g. Google Meet) in a Chrome tab.
 2. Open YouTube / YouTube Music / Spotify in another tab and start your music.
-3. **Switch to the meeting tab**, click the PauseMate icon, press **Start Monitoring**.
+3. **Switch to the meeting tab** and press **Alt+Shift+P** — or click the PauseMate icon → **Start Monitoring**.
    *Chrome only lets an extension capture a tab's audio after you click the extension while that tab is in front — that's why this step happens on the meeting tab.*
 4. You'll keep hearing the meeting normally. Chrome shows a small "this tab is being shared" indicator on the meeting tab — that's PauseMate listening.
 5. When someone speaks, your music pauses immediately. **It stays paused** until you press Play yourself.
-6. Press **Stop Monitoring** any time. Closing the meeting tab stops it too.
+6. Press **Stop Monitoring** (or Alt+Shift+P again) any time. Closing the meeting tab stops it too.
+
+On first install a short **welcome guide** opens. If you join a call without monitoring, PauseMate shows a small **reminder** in the meeting page (once per meeting).
 
 ### Settings
 
@@ -49,10 +51,13 @@ Popup → *Settings*, or the ⚙ icon for the full settings page.
 | Automatic resume | **Off** | Off: music stays paused after speech until *you* press Play. 1 / 2 / 3 / 5 / 10 s: resume after that much silence. New speech during the countdown cancels it. |
 | Microphone warning | On | Before music starts, checks your meeting mic. If it's ON — or can't be verified — playback is held and you choose **Play Anyway** or **Cancel**. PauseMate never mutes/unmutes you. |
 | Speech sensitivity | Balanced | Low = fewer false pauses; High = catches quiet speakers. |
+| Keyboard shortcut | On | Alt+Shift+P on the meeting tab starts/stops monitoring. If the settings page shows "Not set", another extension took the key — click **Change shortcut**. |
+| Meeting reminder | On | Small in-page reminder when you join a call and monitoring is off. |
+| More sites | All off | Webex, Jitsi Meet, Discord, Slack huddles (mic status is beta) and SoundCloud, Apple Music, Amazon Music, Deezer. Switching one on asks the browser for access to **that site only**; switching off removes it. |
 
 ### Music on other websites
 
-On any other site with `<audio>`/`<video>` (SoundCloud, Bandcamp, a podcast player…), open the PauseMate popup on that tab and click **"Let PauseMate control this tab"**. This uses Chrome's `activeTab` permission, so PauseMate never needs access to every website. It applies until that page is reloaded.
+The sites under **Settings → More sites** work automatically once switched on. On any other site with `<audio>`/`<video>` (SoundCloud, Bandcamp, a podcast player…), open the PauseMate popup on that tab and click **"Let PauseMate control this tab"**. This uses Chrome's `activeTab` permission, so PauseMate never needs access to every website. It applies until that page is reloaded.
 
 ---
 
@@ -77,7 +82,7 @@ On any other site with `<audio>`/`<video>` (SoundCloud, Bandcamp, a podcast play
 
 real tab capture → offscreen Silero VAD on real speech → real `<audio>` pause, then manual resume, mic warning via the in-page dialog, held/actual auto-resume, countdown cancellation, autoplay blocking and cleanup.
 
-Audio is rendered to a fake output device (`--disable-audio-output`), so nothing plays through your speakers. Set `AUDIBLE=1` to hear it, `HEADFUL=1` to watch, `CHROME_PATH` for a different Chrome. Latest results (27/27 checks):
+Audio is rendered to a fake output device (`--disable-audio-output`), so nothing plays through your speakers. Set `AUDIBLE=1` to hear it, `HEADFUL=1` to watch, `CHROME_PATH` for a different Chrome. Latest results (29/29 checks):
 
 | Measurement | Result |
 |---|---|
@@ -158,6 +163,8 @@ Unreadable → **UNKNOWN**, never a guessed OFF. Runs in all frames because Zoom
 | `scripting` | Inject the media controller into a generic site you opted in, and into already-open tabs right after install. |
 | `storage` | Settings (sync) and live session state (session, in memory). |
 | Host access: `meet.google.com`, `*.zoom.us`, `teams.microsoft.com`, `teams.live.com`, `teams.cloud.microsoft`, `www.youtube.com`, `music.youtube.com`, `open.spotify.com` | Read meeting mic state; control music. Nothing else. |
+| **Optional** host access (not granted at install): `*.webex.com`, `meet.jit.si`, `discord.com`, `app.slack.com`, `soundcloud.com`, `music.apple.com`, `music.amazon.*` (5 domains), `www.deezer.com` | Requested one site at a time, only when you switch it on in Settings → More sites. |
+| `commands` (manifest key, not a permission) | The Alt+Shift+P shortcut. Pressing it gives the same one-tab `activeTab` grant as clicking the icon. |
 
 Not requested: microphone, `<all_urls>`, `tabs`, history, network interception, notifications.
 
@@ -182,6 +189,8 @@ Not requested: microphone, `<all_urls>`, `tabs`, history, network interception, 
   - Zoom and Teams labels are matched in English beyond their shortcut/state attributes.
 - **Not verified against live sites in this build.** The meeting adapters and the YouTube/Spotify adapters haven't been exercised against the live sites (that needs real accounts and meetings). Their logic is unit-tested and the media engine is E2E-tested on real `<audio>`. Use [docs/MANUAL_TESTING.md](docs/MANUAL_TESTING.md) to confirm on your setup. Spotify is the most likely to need adjustment.
 - **Autoplay.** Chrome may block auto-resume in a tab you never clicked. PauseMate reports this instead of pretending.
+- **Optional sites are beta.** Their mic detection reads button labels (Discord: its mute switch) and was written without access to live calls on those platforms — expect UNKNOWN if a site differs. Turning a site off stops PauseMate there after the tab is reloaded.
+- **Keyboard shortcut** may be unassigned if another extension already uses Alt+Shift+P; the settings page and welcome guide show the real state.
 - **Generic sites** must be opted in per page load ("Let PauseMate control this tab").
 - **One meeting at a time.**
 - **Echo cancellation.** While monitoring, the meeting's sound is played by PauseMate's audio engine instead of the tab. Chrome's echo cancellation normally still works because the sound is still Chrome's output — confirm in your first real call that others don't hear an echo.
@@ -195,6 +204,7 @@ src/
     offscreen/                 audio engine host (capture, VAD, countdown)
     popup/                     React popup
     options/                   React settings page
+    welcome/                   first-install guide
     meeting.content.ts         mic monitor (Meet / Zoom / Teams)
     music-engine.content.ts    MAIN-world media engine
     music-bridge.content.ts    isolated-world bridge + warning UI
@@ -204,7 +214,7 @@ src/
     meeting/                   mic adapters + pure label interpretation
     music/                     engine, adapters, play guard, bridge, overlay
     messages.ts types.ts       typed message contracts and domain types
-    platforms.ts sites.ts settings.ts
+    platforms.ts sites.ts settings.ts commands.ts
   ui/                          shared theme, hooks, components
 tests/                         Vitest unit tests
 tests/e2e/                     real-browser E2E (fixtures, runner)

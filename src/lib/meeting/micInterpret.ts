@@ -14,6 +14,7 @@ export interface ControlSnapshot {
   ariaPressed?: string | null;
   dataIsMuted?: string | null;
   dataState?: string | null;
+  ariaChecked?: string | null;
 }
 
 export interface MicReading {
@@ -70,6 +71,14 @@ export function interpretMicControl(platform: MeetingPlatformId, c: ControlSnaps
     const st = c.dataState.toLowerCase();
     if (st === 'mic-off' || st === 'muted') return { mic: 'off', detail: 'Teams mic button state is muted.' };
     if (st === 'mic' || st === 'unmuted') return { mic: 'on', detail: 'Teams mic button state is unmuted.' };
+  }
+
+  if (platform === 'discord') {
+    // Discord's mute switch keeps the label "Mute" and toggles aria-checked
+    // (true = muted). The label alone would be misleading, so never use it.
+    if (c.ariaChecked === 'true') return { mic: 'off', detail: 'Discord mute switch is on (muted).' };
+    if (c.ariaChecked === 'false') return { mic: 'on', detail: 'Discord mute switch is off (mic live).' };
+    return { mic: 'unknown', detail: 'Found the Discord mute switch but could not read its state.' };
   }
 
   const fromLabel = micFromLabel(label);

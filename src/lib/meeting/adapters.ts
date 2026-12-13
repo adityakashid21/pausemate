@@ -31,6 +31,7 @@ function snapshot(el: Element): ControlSnapshot {
     ariaPressed: el.getAttribute('aria-pressed'),
     dataIsMuted: el.getAttribute('data-is-muted'),
     dataState: el.getAttribute('data-state'),
+    ariaChecked: el.getAttribute('aria-checked'),
   };
 }
 
@@ -98,6 +99,46 @@ const teams: MeetingAdapter = {
   },
 };
 
+/**
+ * Beta adapters for optional sites. They read the mic button's label (and
+ * Discord's aria-checked switch); anything unclear stays UNKNOWN. "In call" is
+ * detected from a visible leave/hang-up control, so chat pages (Discord, Slack)
+ * outside a call never trigger warnings or reminders.
+ */
+function betaAdapter(platform: MeetingPlatformId, micSelector: string, leaveSelector: string): MeetingAdapter {
+  return {
+    platform,
+    read(doc) {
+      const leave = [...doc.querySelectorAll(leaveSelector)].find(visible);
+      const control = firstMatch(doc, micSelector, platform);
+      return finish(platform, control, !!leave);
+    },
+  };
+}
+
+const LEAVE = '[aria-label*="leave" i], [aria-label*="hang up" i], [aria-label*="end call" i]';
+
+const webex = betaAdapter(
+  'webex',
+  'button[data-test*="microphone" i], button[aria-label*="mute" i], button[aria-label*="microphone" i]',
+  `${LEAVE}, button[data-test*="leave" i]`,
+);
+const jitsi = betaAdapter(
+  'jitsi',
+  '.toolbox-button[aria-label*="mute" i], [role="button"][aria-label*="microphone" i], button[aria-label*="mute" i]',
+  `${LEAVE}, .hangup-button`,
+);
+const discord = betaAdapter(
+  'discord',
+  'button[role="switch"][aria-label="Mute"], button[role="switch"][aria-label="Unmute"], [role="switch"][aria-label*="mute" i]',
+  '[aria-label="Disconnect"], button[aria-label*="disconnect" i]',
+);
+const slack = betaAdapter(
+  'slack',
+  'button[aria-label*="mic" i], button[aria-label*="mute" i], [data-qa*="huddle"][aria-label*="mute" i]',
+  '[aria-label*="leave huddle" i], [data-qa*="huddle_leave" i]',
+);
+
 export function meetingAdapterFor(platform: MeetingPlatformId): MeetingAdapter | null {
   switch (platform) {
     case 'google-meet':
@@ -106,6 +147,14 @@ export function meetingAdapterFor(platform: MeetingPlatformId): MeetingAdapter |
       return zoom;
     case 'teams':
       return teams;
+    case 'webex':
+      return webex;
+    case 'jitsi':
+      return jitsi;
+    case 'discord':
+      return discord;
+    case 'slack':
+      return slack;
     default:
       return null; // unsupported platform → mic state UNKNOWN
   }

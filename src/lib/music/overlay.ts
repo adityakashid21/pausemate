@@ -55,6 +55,10 @@ export interface OverlayOptions {
   kind: OverlayKind;
   platformName?: string;
   text?: string;
+  /** Overrides the default heading for this kind. */
+  title?: string;
+  /** Auto-dismiss time for 'info' (default 6 s). */
+  durationMs?: number;
   onPlayAnyway?: () => void;
   onCancel?: () => void;
 }
@@ -79,7 +83,8 @@ export function showOverlay(opts: OverlayOptions) {
   wrap.className = 'wrap';
   wrap.setAttribute('role', opts.kind === 'info' ? 'status' : 'alertdialog');
   wrap.setAttribute('aria-live', 'assertive');
-  wrap.setAttribute('aria-label', titles[opts.kind]);
+  const heading = opts.title ?? titles[opts.kind];
+  wrap.setAttribute('aria-label', heading);
 
   const card = document.createElement('div');
   card.className = 'card';
@@ -88,7 +93,7 @@ export function showOverlay(opts: OverlayOptions) {
   const dot = document.createElement('span');
   dot.className = 'dot';
   const title = document.createElement('span');
-  title.textContent = titles[opts.kind];
+  title.textContent = heading;
   const brand = document.createElement('span');
   brand.className = 'brand';
   brand.textContent = opts.platformName ? `PauseMate · ${opts.platformName}` : 'PauseMate';
@@ -102,7 +107,7 @@ export function showOverlay(opts: OverlayOptions) {
   if (opts.kind === 'info') {
     const ok = button('OK', true, hideOverlay);
     row.append(ok);
-    dismissTimer = setTimeout(hideOverlay, 6000);
+    dismissTimer = setTimeout(hideOverlay, opts.durationMs ?? 6000);
   } else {
     const cancel = button(opts.kind === 'speech' ? 'Keep paused' : 'Cancel', false, () => {
       hideOverlay();

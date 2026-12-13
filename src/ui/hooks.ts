@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { INITIAL_STATE, type ControllerState, type Settings } from '@/lib/types';
 import { loadSettings, onSettingsChanged, saveSettings } from '@/lib/settings';
 import type { PopupToBackground } from '@/lib/messages';
+import { TOGGLE_COMMAND } from '@/lib/commands';
+import { EXTRA_SITES, type ExtraSite } from '@/lib/sites';
 
 /** Live controller state. The service worker persists it in storage.session; we subscribe. */
 export function useControllerState(): ControllerState {
@@ -56,6 +58,59 @@ export function useTabTitle(tabId: number | null): string | null {
     );
   }, [tabId]);
   return title;
+}
+
+/** The keyboard shortcut currently assigned to "toggle monitoring" ('' if none/conflict). */
+export function useShortcut(): string | null {
+  const [key, setKey] = useState<string | null>(null);
+  useEffect(() => {
+    void chrome.commands.getAll().then((cmds) => setKey(cmds.find((c) => c.name === TOGGLE_COMMAND)?.shortcut ?? ''));
+  }, []);
+  return key;
+}
+
+/** Which optional sites are enabled (= their permission is granted), with on/off actions. */
+export function useExtraSites() {
+  const [enabled, setEnabled] = useState<Record<string, boolean>>({});
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    const next: Record<string, boolean> = {};
+    for (const s of EXTRA_SITES) next[s.id] = await chrome.permissions.contains({ origins: s.origins });
+    setEnabled(next);
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const onChange = () => void refresh();
+    chrome.permissions.onAdded.addListener(onChange);
+    chrome.permissions.onRemoved.addListener(onChange);
+    return () => {
+      chrome.permissions.onAdded.removeListener(onChange);
+      chrome.permissions.onRemoved.removeListener(onChange);
+    };
+  }, [refresh]);
+
+  /** Must be called from a click handler: Chrome shows its permission prompt. */
+  const toggle = useCallback(
+    async (site: ExtraSite, on: boolean) => {
+      setError(null);
+      try {
+        if (on) {
+          const granted = await chrome.permissions.request({ origins: site.origins });
+          if (!granted) setError(`${site.name} was not enabled (permission declined).`);
+        } else {
+          await chrome.permissions.remove({ origins: site.origins });
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
+      await refresh();
+    },
+    [refresh],
+  );
+
+  return { enabled, toggle, error };
 }
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;

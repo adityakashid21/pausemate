@@ -1,7 +1,14 @@
 import { meetingAdapterFor } from '@/lib/meeting/adapters';
-import type { MeetingToBackground } from '@/lib/messages';
+import type { BackgroundToMeeting, MeetingToBackground } from '@/lib/messages';
+import { showOverlay } from '@/lib/music/overlay';
 import { detectMeetingPlatform } from '@/lib/platforms';
 import { MEETING_MATCHES } from '@/lib/sites';
+
+declare global {
+  interface Window {
+    __pausemateMeeting?: boolean;
+  }
+}
 
 /**
  * Meeting microphone monitor. Watches the meeting UI with a MutationObserver
@@ -10,15 +17,23 @@ import { MEETING_MATCHES } from '@/lib/sites';
  *
  * Runs in all frames because the Zoom web client lives in an iframe. Sub-frames
  * only report when they actually contain the mic control.
+ *
+ * Also used (via runtime registration) on the optional meeting sites the user
+ * enabled in Settings → More sites.
  */
 export default defineContentScript({
   matches: MEETING_MATCHES,
   allFrames: true,
   runAt: 'document_idle',
   main(ctx) {
+    if (window.__pausemateMeeting) return; // already running (e.g. injected after install)
+    window.__pausemateMeeting = true;
+
     const platform = detectMeetingPlatform(location.href);
     const adapter = meetingAdapterFor(platform);
     const isTop = window === window.top;
+    // Chat apps re-render constantly; evaluate them less often.
+    const throttleMs = platform === 'discord' || platform === 'slack' ? 400 : 120;
     let lastJson = '';
     let scheduled: ReturnType<typeof setTimeout> | null = null;
 
@@ -50,8 +65,25 @@ export default defineContentScript({
     };
 
     const schedule = () => {
-      if (scheduled === null) scheduled = setTimeout(evaluate, 120);
+      if (scheduled === null) scheduled = setTimeout(evaluate, throttleMs);
     };
+
+    // Reminder shown when you join a call without monitoring (Settings toggle).
+    const onMessage = (raw: unknown, _s: chrome.runtime.MessageSender, sendResponse: (r: unknown) => void) => {
+      const msg = raw as BackgroundToMeeting;
+      if (!msg || msg.target !== 'meeting' || msg.type !== 'SHOW_REMINDER') return false;
+      showOverlay({
+        kind: 'info',
+        title: 'Want PauseMate to pause your music?',
+        text: msg.shortcut
+          ? `Press ${msg.shortcut} on this tab (or click the PauseMate icon → Start Monitoring). Your music will pause whenever someone speaks.`
+          : 'Click the PauseMate icon on this tab → Start Monitoring. Your music will pause whenever someone speaks.',
+        durationMs: 12_000,
+      });
+      sendResponse({ ok: true });
+      return false;
+    };
+    chrome.runtime.onMessage.addListener(onMessage);
 
     if (!adapter) {
       if (isTop) {
@@ -72,7 +104,7 @@ export default defineContentScript({
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ['aria-label', 'aria-pressed', 'data-is-muted', 'data-state', 'title', 'data-tooltip'],
+      attributeFilter: ['aria-label', 'aria-pressed', 'aria-checked', 'data-is-muted', 'data-state', 'title', 'data-tooltip'],
     });
     evaluate();
     // Heartbeat: re-send periodically so a restarted service worker re-learns the state.
@@ -83,6 +115,8 @@ export default defineContentScript({
     ctx.onInvalidated(() => {
       observer.disconnect();
       clearInterval(heartbeat);
+      chrome.runtime.onMessage.removeListener(onMessage);
+      window.__pausemateMeeting = false;
     });
   },
 });

@@ -79,14 +79,32 @@ const generic: SiteAdapter = {
   include: () => true,
 };
 
+/** Optional music sites: standard media API, site-specific title clean-up only. */
+function webPlayer(site: MusicSiteId, suffix: RegExp, fallback: string): SiteAdapter {
+  return {
+    site,
+    title: () => document.title.replace(suffix, '').trim() || fallback,
+    include: () => true,
+  };
+}
+
 export function adapterFor(url: string): SiteAdapter {
-  switch (detectMusicSite(url)) {
+  const site = detectMusicSite(url);
+  switch (site) {
     case 'youtube':
       return youtube;
     case 'youtube-music':
       return youtubeMusic;
     case 'spotify':
       return spotify;
+    case 'soundcloud':
+      return webPlayer(site, /\s*\|\s*Listen online.*$|\s*\|\s*SoundCloud$/i, 'SoundCloud');
+    case 'apple-music':
+      return webPlayer(site, /\s*[-–]\s*Apple Music$/i, 'Apple Music');
+    case 'amazon-music':
+      return webPlayer(site, /\s*\|\s*Amazon Music.*$/i, 'Amazon Music');
+    case 'deezer':
+      return webPlayer(site, /\s*[-|]\s*Deezer$/i, 'Deezer');
     default:
       return generic;
   }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { detectMeetingPlatform, detectMusicSite, isCapturableUrl } from '../src/lib/platforms';
 import { normalizeSettings } from '../src/lib/settings';
+import { EXTRA_ORIGINS, EXTRA_SITES, MEETING_MATCHES, MUSIC_MATCHES, extraSiteForUrl } from '../src/lib/sites';
 import { DEFAULT_SETTINGS } from '../src/lib/types';
 
 describe('platform detection', () => {
@@ -11,6 +12,11 @@ describe('platform detection', () => {
     ['https://teams.microsoft.com/v2/', 'teams'],
     ['https://teams.live.com/_#/meet', 'teams'],
     ['https://example.com/call', 'unknown'],
+    ['https://company.webex.com/meet/x', 'webex'],
+    ['https://meet.jit.si/MyRoom', 'jitsi'],
+    ['https://discord.com/channels/1/2', 'discord'],
+    ['https://app.slack.com/client/T1/C1', 'slack'],
+    ['https://webex.com.evil.example/', 'unknown'],
     ['https://evilzoom.us.example.com', 'unknown'],
     ['http://meet.google.com/x', 'unknown'],
     ['chrome://extensions', 'unknown'],
@@ -23,7 +29,11 @@ describe('platform detection', () => {
     ['https://www.youtube.com/watch?v=x', 'youtube'],
     ['https://music.youtube.com/watch?v=x', 'youtube-music'],
     ['https://open.spotify.com/', 'spotify'],
-    ['https://soundcloud.com/', 'generic'],
+    ['https://soundcloud.com/artist/track', 'soundcloud'],
+    ['https://music.apple.com/in/album/x', 'apple-music'],
+    ['https://music.amazon.in/albums/x', 'amazon-music'],
+    ['https://www.deezer.com/en/track/1', 'deezer'],
+    ['https://bandcamp.com/', 'generic'],
   ] as const)('%s → %s', (url, expected) => {
     expect(detectMusicSite(url)).toBe(expected);
   });
@@ -42,6 +52,8 @@ describe('settings', () => {
       autoResumeDelaySec: 2,
       micWarningEnabled: true,
       sensitivity: 'balanced',
+      shortcutEnabled: true,
+      meetingReminderEnabled: true,
     });
     expect(normalizeSettings(undefined)).toEqual(DEFAULT_SETTINGS);
   });
@@ -49,5 +61,39 @@ describe('settings', () => {
   it('rejects invalid stored values', () => {
     expect(normalizeSettings({ autoResumeDelaySec: 7, autoResumeEnabled: 'yes', sensitivity: 'max' })).toEqual(DEFAULT_SETTINGS);
     expect(normalizeSettings({ autoResumeDelaySec: 10, autoResumeEnabled: true }).autoResumeDelaySec).toBe(10);
+  });
+});
+
+describe('optional sites', () => {
+  it('every optional site is recognised from its own origins', () => {
+    for (const site of EXTRA_SITES) {
+      for (const origin of site.origins) {
+        const sample = origin.replace('*.', 'sub.').replace(/\*$/, 'page');
+        expect(extraSiteForUrl(sample)?.id).toBe(site.id);
+      }
+    }
+  });
+
+  it('optional origins are narrow, https-only and never overlap the always-on sites', () => {
+    for (const o of EXTRA_ORIGINS) {
+      expect(o).toMatch(/^https:\/\/(\*\.)?[a-z0-9.-]+\.[a-z]+\/\*$/);
+      expect([...MEETING_MATCHES, ...MUSIC_MATCHES]).not.toContain(o);
+    }
+  });
+
+  it('does not match look-alike hosts or http', () => {
+    expect(extraSiteForUrl('https://notdiscord.com/')).toBeNull();
+    expect(extraSiteForUrl('http://discord.com/')).toBeNull();
+    expect(extraSiteForUrl('https://soundcloud.com.evil.io/')).toBeNull();
+  });
+});
+
+describe('new settings', () => {
+  it('shortcut and reminder default ON and can be turned off', () => {
+    expect(normalizeSettings({ shortcutEnabled: false, meetingReminderEnabled: false })).toMatchObject({
+      shortcutEnabled: false,
+      meetingReminderEnabled: false,
+    });
+    expect(normalizeSettings({ shortcutEnabled: 'no' }).shortcutEnabled).toBe(true);
   });
 });

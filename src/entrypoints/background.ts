@@ -15,16 +15,20 @@ import { reduce, deriveGuard, isMonitoring, type ControllerEffect, type Controll
 import {
   isBackgroundMessage,
   type BackgroundMessage,
+  type BackgroundToMeeting,
   type BackgroundToMusic,
   type BackgroundToOffscreen,
   type OffscreenStatus,
   type ResumeResponse,
 } from '@/lib/messages';
 import { detectMeetingPlatform, detectMusicSite, isCapturableUrl } from '@/lib/platforms';
+import { EXTRA_SITES, type ExtraSite } from '@/lib/sites';
+import { TOGGLE_COMMAND } from '@/lib/commands';
 import { loadSettings, onSettingsChanged } from '@/lib/settings';
 import { INITIAL_STATE, type ControllerState, type GuardState, type PlayOutcome, type Settings } from '@/lib/types';
 
 const STATE_KEY = 'controller';
+const REMINDED_KEY = 'remindedMeetings';
 const OFFSCREEN_PATH = 'offscreen.html';
 
 export default defineBackground(() => {
@@ -350,6 +354,7 @@ export default defineBackground(() => {
           inCall: msg.inCall,
           detail: msg.detail,
         });
+        void maybeRemind(tabId, sender, msg.inCall);
         return;
       }
 
@@ -437,26 +442,175 @@ export default defineBackground(() => {
     await updateBadge(await getState());
   }
 
-  /** Inject our content scripts into tabs that were open before install/update. */
-  async function injectIntoOpenTabs() {
-    for (const cs of chrome.runtime.getManifest().content_scripts ?? []) {
-      if (!cs.matches?.length || !cs.js?.length) continue;
+  interface ScriptSpec {
+    matches: string[];
+    js: string[];
+    allFrames?: boolean;
+    world?: 'MAIN' | 'ISOLATED';
+  }
+
+  /** Inject content scripts into tabs that were open before install/update or before a site was enabled. */
+  async function injectIntoOpenTabs(specs: ScriptSpec[]) {
+    for (const cs of specs) {
+      if (!cs.matches.length || !cs.js.length) continue;
       const tabs = await chrome.tabs.query({ url: cs.matches });
       for (const tab of tabs) {
         if (tab.id === undefined || tab.discarded) continue;
         chrome.scripting
           .executeScript({
-            target: { tabId: tab.id, allFrames: cs.all_frames ?? false },
+            target: { tabId: tab.id, allFrames: cs.allFrames ?? false },
             files: cs.js,
-            world: (cs as { world?: 'MAIN' | 'ISOLATED' }).world ?? 'ISOLATED',
+            world: cs.world ?? 'ISOLATED',
           })
           .catch(() => undefined);
       }
     }
   }
 
-  chrome.runtime.onInstalled.addListener(() => {
-    void injectIntoOpenTabs();
+  const manifestScripts = (): ScriptSpec[] =>
+    (chrome.runtime.getManifest().content_scripts ?? []).map((cs) => ({
+      matches: cs.matches ?? [],
+      js: cs.js ?? [],
+      allFrames: cs.all_frames ?? false,
+      world: (cs as { world?: 'MAIN' | 'ISOLATED' }).world ?? 'ISOLATED',
+    }));
+
+  // ─── Optional sites (Settings → More sites) ──────────────────────────────
+  // The permission is the switch: when the user grants a site, its scripts are
+  // registered; when they remove it, the scripts are unregistered.
+  const DYNAMIC_PREFIX = 'pm-extra-';
+  let syncing: Promise<void> = Promise.resolve();
+
+  function syncExtraSites() {
+    syncing = syncing.then(doSyncExtraSites, doSyncExtraSites).catch((e) => {
+      console.error('[PauseMate] could not sync optional sites', e);
+    });
+    return syncing;
+  }
+
+  async function doSyncExtraSites() {
+    const enabled: ExtraSite[] = [];
+    for (const site of EXTRA_SITES) {
+      if (await chrome.permissions.contains({ origins: site.origins })) enabled.push(site);
+    }
+    const meetingMatches = enabled.filter((s) => s.kind === 'meeting').flatMap((s) => s.origins);
+    const musicMatches = enabled.filter((s) => s.kind === 'music').flatMap((s) => s.origins);
+
+    const existing = (await chrome.scripting.getRegisteredContentScripts())
+      .map((c) => c.id)
+      .filter((id) => id.startsWith(DYNAMIC_PREFIX));
+    if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: existing });
+
+    const specs: (ScriptSpec & { id: string; runAt: 'document_start' | 'document_idle' })[] = [];
+    if (meetingMatches.length) {
+      specs.push({
+        id: `${DYNAMIC_PREFIX}meeting`,
+        matches: meetingMatches,
+        js: ['content-scripts/meeting.js'],
+        allFrames: true,
+        runAt: 'document_idle',
+      });
+    }
+    if (musicMatches.length) {
+      specs.push(
+        {
+          id: `${DYNAMIC_PREFIX}music-engine`,
+          matches: musicMatches,
+          js: ['content-scripts/music-engine.js'],
+          world: 'MAIN',
+          runAt: 'document_start',
+        },
+        {
+          id: `${DYNAMIC_PREFIX}music-bridge`,
+          matches: musicMatches,
+          js: ['content-scripts/music-bridge.js'],
+          runAt: 'document_start',
+        },
+      );
+    }
+    if (specs.length) {
+      await chrome.scripting.registerContentScripts(
+        specs.map((s) => ({
+          id: s.id,
+          matches: s.matches,
+          js: s.js,
+          allFrames: s.allFrames ?? false,
+          runAt: s.runAt,
+          world: s.world ?? 'ISOLATED',
+          persistAcrossSessions: true,
+        })),
+      );
+      await injectIntoOpenTabs(specs);
+    }
+  }
+
+  chrome.permissions.onAdded.addListener(() => void syncExtraSites());
+  chrome.permissions.onRemoved.addListener(() => void syncExtraSites());
+
+  // ─── Keyboard shortcut (chrome.commands) ─────────────────────────────────
+  // Pressing the shortcut counts as invoking the extension on that tab, which
+  // gives the same activeTab grant as clicking the toolbar icon.
+  async function currentShortcut(): Promise<string> {
+    const cmd = (await chrome.commands.getAll()).find((c) => c.name === TOGGLE_COMMAND);
+    return cmd?.shortcut ?? '';
+  }
+
+  chrome.commands.onCommand.addListener((command, tab) => {
+    if (command === TOGGLE_COMMAND) void onToggleCommand(tab);
   });
+
+  async function onToggleCommand(tab?: chrome.tabs.Tab) {
+    const cfg = await getSettings();
+    if (!cfg.shortcutEnabled) return;
+    const s = await getState();
+    if (isMonitoring(s)) {
+      await dispatch({ type: 'STOP_REQUESTED' });
+      return;
+    }
+    const target = tab?.id !== undefined ? tab : (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+    if (target?.id === undefined) return;
+    if (detectMusicSite(target.url) !== 'generic') {
+      const key = await currentShortcut();
+      sendToTab(target.id, {
+        target: 'music',
+        type: 'SHOW_TOAST',
+        text: `This is a music tab. Switch to your meeting tab and press ${key || 'the shortcut'} there.`,
+      }).catch(() => undefined);
+      return;
+    }
+    await dispatch({ type: 'MONITORING_REQUESTED', tabId: target.id, platform: detectMeetingPlatform(target.url) });
+  }
+
+  // ─── "You joined a call" reminder ────────────────────────────────────────
+  const reminded = new Set<string>();
+
+  async function maybeRemind(tabId: number, sender: chrome.runtime.MessageSender, inCall: boolean) {
+    if (!inCall) return;
+    const page = sender.tab?.url ?? sender.url ?? '';
+    const key = `${tabId}:${page.split(/[?#]/)[0]}`;
+    if (reminded.has(key)) return;
+    const cfg = await getSettings();
+    if (!cfg.meetingReminderEnabled || isMonitoring(await getState())) return;
+    const stored = ((await chrome.storage.session.get(REMINDED_KEY))[REMINDED_KEY] as string[] | undefined) ?? [];
+    if (reminded.has(key) || stored.includes(key)) return; // shown before this worker restarted
+    reminded.add(key);
+    await chrome.storage.session.set({ [REMINDED_KEY]: [...stored, key].slice(-50) });
+    const msg: BackgroundToMeeting = {
+      target: 'meeting',
+      type: 'SHOW_REMINDER',
+      shortcut: cfg.shortcutEnabled ? await currentShortcut() : '',
+    };
+    chrome.tabs.sendMessage(tabId, msg, { frameId: sender.frameId ?? 0 }).catch(() => undefined);
+  }
+
+  // ─── Install / startup ───────────────────────────────────────────────────
+  chrome.runtime.onInstalled.addListener((details) => {
+    void injectIntoOpenTabs(manifestScripts());
+    void syncExtraSites();
+    if (details.reason === chrome.runtime.OnInstalledReason.INSTALL) {
+      void chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') });
+    }
+  });
+  chrome.runtime.onStartup.addListener(() => void syncExtraSites());
   void recover();
 });

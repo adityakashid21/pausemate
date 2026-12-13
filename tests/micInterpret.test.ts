@@ -55,6 +55,18 @@ describe('platform interpretation', () => {
     expect(interpretMicControl('zoom', { ariaLabel: 'join audio' }).mic).toBe('off');
   });
 
+  it('Discord: state comes from aria-checked, never from the constant "Mute" label', () => {
+    expect(interpretMicControl('discord', { ariaLabel: 'Mute', ariaChecked: 'true' }).mic).toBe('off');
+    expect(interpretMicControl('discord', { ariaLabel: 'Mute', ariaChecked: 'false' }).mic).toBe('on');
+    expect(interpretMicControl('discord', { ariaLabel: 'Mute' }).mic).toBe('unknown');
+  });
+
+  it('Webex / Jitsi / Slack: label based', () => {
+    expect(interpretMicControl('webex', { ariaLabel: 'Unmute' }).mic).toBe('off');
+    expect(interpretMicControl('jitsi', { ariaLabel: 'Mute microphone' }).mic).toBe('on');
+    expect(interpretMicControl('slack', { ariaLabel: 'Turn on microphone' }).mic).toBe('off');
+  });
+
   it('returns UNKNOWN — never OFF — when the state cannot be read', () => {
     expect(interpretMicControl('google-meet', { ariaLabel: 'Mikrofon' }).mic).toBe('unknown');
     expect(interpretMicControl('zoom', {}).mic).toBe('unknown');

@@ -1,0 +1,95 @@
+body {
+  font-size: 14px;
+}
+
+.welcome {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 56px 24px 64px;
+}
+
+.hero {
+  text-align: center;
+  margin-bottom: 32px;
+}
+.hero h1 {
+  margin: 14px 0 6px;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.hero p {
+  margin: 0 auto;
+  max-width: 440px;
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+.steps li {
+  display: flex;
+  gap: 16px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border);
+  animation: fadeIn 0.3s ease-out both;
+}
+.steps li:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.steps li:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.steps h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.steps p {
+  margin: 0;
+}
+.num {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 650;
+  font-size: 13px;
+  background: var(--fg);
+  color: var(--bg);
+}
+
+kbd {
+  font: 600 12.5px/1 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.tips {
+  margin-top: 24px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+.tips p {
+  margin: 0;
+}
+.tips p + p {
+  margin-top: 8px;
+}
+
+.actions {
+  margin-top: 24px;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
