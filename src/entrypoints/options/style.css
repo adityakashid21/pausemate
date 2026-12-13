@@ -1,0 +1,86 @@
+body {
+  font-size: 14px;
+}
+
+.page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 40px 24px 56px;
+}
+
+.page-header {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 28px;
+}
+.page-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.page-header p {
+  margin: 2px 0 0;
+}
+
+.group {
+  padding: 22px 0;
+  border-top: 1px solid var(--border);
+}
+.group h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.group p {
+  margin: 0;
+}
+.group-head {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.group-head .switch {
+  margin-top: 3px;
+}
+
+.field {
+  margin-top: 14px;
+  max-width: 520px;
+}
+.field-label {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.field + .muted {
+  margin-top: 10px;
+}
+
+.note {
+  margin-top: 14px !important;
+  padding: 10px 12px;
+  border-left: 2px solid var(--accent);
+  background: var(--surface);
+  border-radius: 0 6px 6px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+.list li + li {
+  margin-top: 4px;
+}
+
+.page-footer {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  font-size: 12px;
+}

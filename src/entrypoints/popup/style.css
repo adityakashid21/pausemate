@@ -1,0 +1,176 @@
+body {
+  width: 348px;
+}
+
+.popup {
+  padding-bottom: 6px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 10px 16px;
+}
+.header .titles {
+  flex: 1;
+  min-width: 0;
+}
+.header h1 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+.header p {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.controls {
+  margin-top: 8px;
+  display: flex;
+  gap: 8px;
+}
+.controls.two > * {
+  flex: 1;
+}
+.section .controls:first-of-type {
+  margin-top: 10px;
+}
+
+.truncate {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: inline-block;
+}
+
+.tabs {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.tab {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  margin: 0 -8px;
+  width: calc(100% + 16px);
+  border: none;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font-size: 12px;
+}
+.tab:hover {
+  background: var(--surface);
+}
+.tab-site {
+  font-weight: 600;
+}
+.tab-title {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.tab-state {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.mic-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  font-size: 12.5px;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+.mic-pill .mic-platform {
+  margin-left: auto;
+  font-weight: 500;
+  font-size: 11.5px;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+.mic-pill.mic-on {
+  border-color: color-mix(in srgb, var(--warn) 40%, var(--border));
+  background: color-mix(in srgb, var(--warn) 9%, var(--bg));
+  color: var(--warn);
+}
+.mic-pill.mic-on .dot {
+  background: var(--warn);
+}
+.mic-pill.mic-off {
+  color: var(--ok);
+}
+.mic-pill.mic-off .dot {
+  background: var(--ok);
+}
+.mic-pill.mic-unknown {
+  color: var(--muted);
+  border-style: dashed;
+}
+
+.small {
+  font-size: 12px;
+  margin: 0;
+}
+
+.confirm {
+  margin-top: 10px;
+  padding: 10px 12px 12px;
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--border));
+  background: color-mix(in srgb, var(--warn) 7%, var(--bg));
+}
+.confirm p {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.setting {
+  margin-bottom: 6px;
+}
+.setting > .label {
+  display: block;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.setting .hint {
+  margin-top: 5px;
+}
+
+/* Chrome caps popups at 600px tall: keep the whole popup visible without scrolling. */
+.popup .section {
+  padding: 9px 16px 10px;
+}
+.popup .section-label {
+  margin-bottom: 5px;
+}
+.popup .row {
+  min-height: 24px;
+}
+.popup .hint {
+  margin-top: 6px;
+}
+.popup .btn {
+  height: 30px;
+}

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>E2E music page</title>
+  </head>
+  <body>
+    <h1>E2E music page</h1>
+    <audio id="a" src="generated/music.wav" loop preload="auto"></audio>
+    <button id="play" onclick="document.getElementById('a').play()">Play</button>
+    <button id="pause" onclick="document.getElementById('a').pause()">Pause</button>
+    <script>
+      window.log = [];
+      const a = document.getElementById('a');
+      for (const ev of ['play', 'pause']) a.addEventListener(ev, () => window.log.push({ ev, at: Date.now() }));
+    </script>
+  </body>
+</html>

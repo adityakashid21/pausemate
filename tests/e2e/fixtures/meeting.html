@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>E2E meeting page</title>
+  </head>
+  <body>
+    <h1>E2E meeting page</h1>
+    <audio id="speech" src="generated/speech.wav" preload="auto"></audio>
+    <audio id="music" src="generated/music.wav" preload="auto"></audio>
+    <button id="say">Someone speaks</button>
+    <button id="music-btn">Music plays in the meeting</button>
+    <button id="stop-music">Stop music</button>
+    <script>
+      // Records the wall-clock time at which speech audibly starts in this tab.
+      window.speechStarts = [];
+      const speech = document.getElementById('speech');
+      const music = document.getElementById('music');
+      document.getElementById('say').onclick = async () => {
+        const info = await (await fetch('generated/speech.json')).json();
+        speech.currentTime = 0;
+        await speech.play();
+        const t0 = Date.now() - speech.currentTime * 1000; // wall clock of media time 0
+        window.speechStarts.push({ onsetAt: t0 + info.onsetSec * 1000, endAt: t0 + info.endSec * 1000 });
+      };
+      document.getElementById('music-btn').onclick = () => {
+        music.currentTime = 0;
+        music.play();
+      };
+      document.getElementById('stop-music').onclick = () => music.pause();
+    </script>
+  </body>
+</html>
